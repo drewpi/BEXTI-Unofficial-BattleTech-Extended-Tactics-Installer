@@ -57,6 +57,11 @@ public class SharedFileMerges
         {
             new BigDealAffinityMerge(staging, AddNote).Run();
         }
+        if (selectedIds.Contains("ep"))
+        {
+            // After the merge above, which can add chassis to the affinities.
+            new PrefabNameFix(staging.Mods, staging.BundleFolders, AddNote).Run();
+        }
         FileTools.DeleteFolder(Path.Combine(staging.Root, StagingFolder.MergeInput)); // or it would be installed too
     }
 
