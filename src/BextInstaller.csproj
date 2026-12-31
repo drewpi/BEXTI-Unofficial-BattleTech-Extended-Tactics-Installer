@@ -7,7 +7,7 @@
     <RootNamespace>BextInstaller</RootNamespace>
     <UseWindowsForms>true</UseWindowsForms>
     <LangVersion>latest</LangVersion>
-    <Version>1.0.3</Version>
+    <Version>1.1.0</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <DebugType>embedded</DebugType>
     <!-- Debug info names source files. These two keep the folders of the PC that built it out of the exe. -->
@@ -23,6 +23,8 @@
     <EmbeddedResource Include="Ui\Banner.jpg" LogicalName="Banner.jpg" />
     <EmbeddedResource Include="Ui\BannerTitle.png" LogicalName="BannerTitle.png" />
     <EmbeddedResource Include="BEXTI.ico" LogicalName="BEXTI.ico" />
+    <EmbeddedResource Include="..\fixes\BextiFixes\mod.json" LogicalName="BEXTI_Fixes/mod.json" />
+    <EmbeddedResource Include="..\fixes\BextiFixes\BEXTI_Fixes.dll" LogicalName="BEXTI_Fixes/BEXTI_Fixes.dll" />
   </ItemGroup>
   <!-- Newtonsoft.Json travels inside the exe, so the installer is one file. -->
   <ItemGroup>

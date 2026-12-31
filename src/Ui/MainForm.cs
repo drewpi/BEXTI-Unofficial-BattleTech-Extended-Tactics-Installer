@@ -231,10 +231,6 @@ public partial class MainForm : Form, IInstallerUi
             "Saves made with other mods may not load. Asset bundles already on this PC are reused; " +
             "only missing ones are downloaded (12 GB for all of them).";
         var selectedIds = catalog.WithRequirements(chosenIds);
-        if (selectedIds.Contains("tbd") && selectedIds.Contains("solaris"))
-        {
-            question += "\n\n" + SolarisPatchWarning;
-        }
         if (Confirm(question, MessageBoxIcon.Question))
         {
             StartWork(
@@ -242,12 +238,6 @@ public partial class MainForm : Form, IInstallerUi
                 "Installed. The first start of the game takes longer than usual.");
         }
     }
-
-    private const string SolarisPatchWarning =
-        "The Big Deal with Solaris 7: the Solaris patch of The Big Deal replaces whole files that CAC and the Expansion Pack " +
-        "also change (BT_Extended_Timeline/mod.json). Installing all of its files would undo those settings, so only the " +
-        "patch's one added line is applied to that file. Its other file, the Solaris7 faction in The Big Deal's " +
-        "enums/Faction.json, is not added.";
 
     private List<Package> FindMissingBrowserDownloads(List<string> chosenIds)
     {

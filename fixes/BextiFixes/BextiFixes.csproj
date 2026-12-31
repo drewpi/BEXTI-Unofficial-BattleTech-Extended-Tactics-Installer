@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Built by hand against a game install, and the DLL committed next to this file, since it needs the game's DLLs:
+       dotnet build -c Release -o . -p:GameDir=PATH-TO-A-GAME-WITH-MODTEK -->
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <AssemblyName>BEXTI_Fixes</AssemblyName>
+    <LangVersion>latest</LangVersion>
+    <DebugType>none</DebugType>
+    <Deterministic>true</Deterministic>
+    <!-- Named by hand: building with -o . would otherwise exclude every source file and leave the DLL empty. -->
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="BextiFixes.cs" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <Reference Include="Assembly-CSharp" HintPath="$(GameDir)\BattleTech_Data\Managed\Assembly-CSharp.dll" Private="false" />
+    <Reference Include="UnityEngine.CoreModule" HintPath="$(GameDir)\BattleTech_Data\Managed\UnityEngine.CoreModule.dll" Private="false" />
+    <Reference Include="0Harmony" HintPath="$(GameDir)\Mods\ModTek\lib\0Harmony.dll" Private="false" />
+  </ItemGroup>
+</Project>

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
@@ -7,23 +8,11 @@ using System.Windows.Forms;
 namespace BextInstaller;
 
 /// <summary>
-/// The mods to tick, on four pages. Ticking one ticks what it requires; clearing one clears what requires it.
-/// Utility mods and cheats have pages of their own, and "Select all" leaves them out.
+/// Two pages: what gets installed, with the optional mods to tick, and the other mods of the community spreadsheet,
+/// which have links only. The mods that are installed every time are shown ticked and cannot be cleared.
 /// </summary>
 public class ModChoiceList : TabControl
 {
-    /// <summary>The pages: the title, and the Tab of the mods on it.</summary>
-    private static readonly (string Title, string Tab)[] Pages =
-    {
-        ("Recommended Core Add-ons", ""),
-        ("More mods", "more"),
-        ("Utility mods", "utility"),
-        ("Cheats and shortcuts", "cheats")
-    };
-
-    /// <summary>Mods on these pages are only ticked on purpose, never by "Select all".</summary>
-    private static readonly string[] OnPurposeOnlyTabs = { "utility", "cheats" };
-
     private readonly ModCatalog catalog;
     private readonly Dictionary<string, CheckBox> checkBoxes = new();
 
@@ -44,14 +33,9 @@ public class ModChoiceList : TabControl
         Font = font;
         headingFont = new Font(font, FontStyle.Bold);
 
-        foreach (var page in Pages)
-        {
-            AddPage(page.Title, page.Tab, CreateTable());
-        }
+        AddPage("Install", CreateTable(), FillInstallTable);
+        AddPage("Also available", CreateTable(), FillListedTable);
         SizeChanged += (_, _) => WrapLabels();
-
-        var preselected = catalog.Choices.Where(mod => mod.Preselected).Select(mod => mod.Id);
-        Choose(catalog.WithRequirements(preselected).Where(checkBoxes.ContainsKey).ToList());
     }
 
     /// <summary>The ticked mods.</summary>
@@ -72,12 +56,7 @@ public class ModChoiceList : TabControl
         ChosenChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    /// <summary>Ticks every mod except the utility mods and cheats, which are only ticked on purpose.</summary>
-    public void ChooseAll()
-    {
-        var onPurposeOnly = catalog.Choices.Where(mod => OnPurposeOnlyTabs.Contains(mod.Tab)).Select(mod => mod.Id).ToHashSet();
-        Choose(checkBoxes.Keys.Where(id => !onPurposeOnly.Contains(id)).ToList());
-    }
+    public void ChooseAll() => Choose(checkBoxes.Keys.ToList());
 
     public void ChooseNone() => Choose(Array.Empty<string>());
 
@@ -103,9 +82,9 @@ public class ModChoiceList : TabControl
         return table;
     }
 
-    private static string UcuMark(Mod mod)
+    private static string UcuMark(string ucu)
     {
-        switch (mod.Ucu)
+        switch (ucu)
         {
             case "yes":
                 return "\u2713";
@@ -116,7 +95,7 @@ public class ModChoiceList : TabControl
         }
     }
 
-    private void AddPage(string title, string tab, TableLayoutPanel table)
+    private void AddPage(string title, TableLayoutPanel table, Action<TableLayoutPanel> fill)
     {
         // The table is as wide as the page and as high as it needs to be, so the page only scrolls up and down.
         var page = new TabPage(title) { AutoScroll = true, BackColor = SystemColors.Window };
@@ -124,74 +103,67 @@ public class ModChoiceList : TabControl
         page.Controls.Add(table);
         TabPages.Add(page);
         tables.Add(table);
-        FillTable(table, tab);
+        fill(table);
     }
 
-    private void FillTable(TableLayoutPanel table, string tab)
+    private void AddHeading(TableLayoutPanel table, string text)
     {
-        foreach (var group in catalog.Choices.Where(mod => mod.Tab == tab && mod.ListedUnder == "").GroupBy(mod => mod.Group))
+        table.Controls.Add(new Label { Text = text, Font = headingFont, AutoSize = true, Margin = new Padding(0, 10, 0, 4) });
+    }
+
+    private void FillInstallTable(TableLayoutPanel table)
+    {
+        foreach (var group in catalog.Choices.GroupBy(mod => mod.Group))
         {
-            var heading = new Label { Text = group.Key, Font = headingFont, AutoSize = true, Margin = new Padding(0, 10, 0, 4) };
-            table.Controls.Add(heading);
+            AddHeading(table, group.Key);
             foreach (var mod in group)
             {
-                AddMod(table, mod);
+                var box = AddMod(table, mod);
+                box.CheckedChanged += (_, _) => UpdateRelatedMods(mod, box.Checked);
+                checkBoxes[mod.Id] = box;
             }
+        }
+
+        AddHeading(table, "Installed every time");
+        // BEXT, ModTek and the asset bundles are named above the list already.
+        foreach (var mod in catalog.Mods.Where(mod => mod.AlwaysInstalled && !mod.Hidden && !mod.IsAssetBundle && mod.Group != null))
+        {
+            var box = AddMod(table, mod);
+            box.Checked = true;
+            box.Enabled = false;
         }
     }
 
-    private void AddMod(TableLayoutPanel table, Mod mod)
+    private CheckBox AddMod(TableLayoutPanel table, Mod mod)
     {
-        var checkBox = new CheckBox { Text = $"{mod.Name}   [UCU {UcuMark(mod)}]", AutoSize = true, Margin = new Padding(8, 2, 0, 0) };
-        checkBox.CheckedChanged += (_, _) => UpdateRelatedMods(mod, checkBox.Checked);
-        checkBoxes[mod.Id] = checkBox;
-        var description = new Label { Text = Describe(mod), AutoSize = true, Margin = new Padding(26, 0, 0, 4) };
+        var checkBox = new CheckBox { Text = $"{mod.Name}   [UCU {UcuMark(mod.Ucu)}]", AutoSize = true, Margin = new Padding(8, 2, 0, 0) };
         table.Controls.Add(checkBox);
-        table.Controls.Add(description);
-        if (mod.ShowRequirements)
-        {
-            AddRequirements(table, mod);
-        }
+        table.Controls.Add(new Label { Text = mod.Description, AutoSize = true, Margin = new Padding(26, 0, 0, 4) });
+        return checkBox;
     }
 
-    /// <summary>What a mod needs, as indented lines under it. A mod that is listed elsewhere too is shown a second time.</summary>
-    private void AddRequirements(TableLayoutPanel table, Mod mod)
+    private void FillListedTable(TableLayoutPanel table)
     {
-        var requiredIds = catalog.WithRequirements(mod.Requires);
-        foreach (var required in catalog.Choices.Where(choice => requiredIds.Contains(choice.Id) && choice.Id != mod.Id))
+        table.Controls.Add(new Label
         {
-            var isListedUnderMod = required.ListedUnder == mod.Id;
-            var box = new CheckBox { Text = $"{required.Name}   [UCU {UcuMark(required)}]", AutoSize = true, Margin = new Padding(34, 0, 0, 0) };
-            descriptions.SetToolTip(box, required.Description);
-            box.CheckedChanged += (_, _) => UpdateRelatedMods(required, box.Checked);
-            if (isListedUnderMod)
-            {
-                checkBoxes[required.Id] = box;
-            }
-            else
-            {
-                if (!mirrors.ContainsKey(required.Id))
-                {
-                    mirrors[required.Id] = new List<CheckBox>();
-                }
-                mirrors[required.Id].Add(box);
-            }
-            table.Controls.Add(box);
-        }
-    }
-
-    private string Describe(Mod mod)
-    {
-        var requiredIds = catalog.WithRequirements(mod.Requires);
-        var requiredChoices = catalog.Choices.Where(choice => requiredIds.Contains(choice.Id)).Select(choice => choice.Name).ToList();
-        var text = mod.AiGenerated ? $"{mod.Description}\nThe pictures are AI generated." : mod.Description;
-        if (mod.ShowRequirements)
+            Text = "From the community spreadsheet. BEXTI does not install these; each link opens the author's page.",
+            AutoSize = true,
+            Margin = new Padding(0, 6, 0, 0)
+        });
+        foreach (var group in catalog.Listed.GroupBy(mod => mod.Group))
         {
-            return $"{text}\nIncludes:";
+            AddHeading(table, group.Key);
+            foreach (var mod in group)
+            {
+                var title = $"{mod.Name} \u2014 {mod.Author}   [UCU {UcuMark(mod.Ucu)}]";
+                var link = new LinkLabel { Text = title, AutoSize = true, UseMnemonic = false, Margin = new Padding(8, 2, 0, 0) };
+                link.LinkArea = new LinkArea(0, mod.Name.Length);
+                link.LinkClicked += (_, _) => Process.Start(mod.Link);
+                var text = string.Join(" ", new[] { mod.Description, mod.Note, mod.AiGenerated ? "The pictures are AI generated." : "" }.Where(part => part != ""));
+                table.Controls.Add(link);
+                table.Controls.Add(new Label { Text = text, AutoSize = true, UseMnemonic = false, Margin = new Padding(26, 0, 0, 4) });
+            }
         }
-        return requiredChoices.Count == 0
-            ? text
-            : $"{text}\nAlso selects: {string.Join(", ", requiredChoices)}.";
     }
 
     private void UpdateRelatedMods(Mod mod, bool isChosen)

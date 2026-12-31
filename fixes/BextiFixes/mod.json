@@ -1,0 +1,9 @@
+{
+  "Name": "BEXTI_Fixes",
+  "Enabled": true,
+  "Version": "1.0.0",
+  "Description": "Lets skirmish matches load with the Expansion Pack installed.",
+  "Author": "BEXTI",
+  "DLL": "BEXTI_Fixes.dll",
+  "DLLEntryPoint": "BextiFixes.Core.Init"
+}
