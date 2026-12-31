@@ -11,6 +11,9 @@ public class ModCatalog
 {
     public List<Mod> Mods = new();
 
+    /// <summary>Other mods of the community spreadsheet: named with a link, never installed.</summary>
+    public List<ListedMod> Listed = new();
+
     /// <summary>The mods the user can choose.</summary>
     public IEnumerable<Mod> Choices => Mods.Where(mod => !mod.AlwaysInstalled && !mod.Hidden);
 

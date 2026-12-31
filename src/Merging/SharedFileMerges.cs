@@ -13,7 +13,6 @@ namespace BextInstaller;
 public class SharedFileMerges
 {
     private const string MissionControlSettings = "MissionControl/settings.json";
-    private const string TimelineModJson = "BT_Extended_Timeline/mod.json";
 
     private readonly StagingFolder staging;
     private readonly Action<string> log;
@@ -33,17 +32,13 @@ public class SharedFileMerges
         {
             RepairFactionList();
         }
-        if (selectedIds.Contains("solaris"))
+        if (selectedIds.Contains("mission-pack"))
         {
             KeepSunkenHillsBoundary();
         }
-        if (selectedIds.Contains("tbd") && selectedIds.Contains("solaris"))
-        {
-            AddSolarisFactionTag();
-        }
         if (selectedIds.Contains("bn-missions"))
         {
-            AddCombatPatrolTypes();
+            AddMoreMissionsTypes();
         }
         if (selectedIds.Contains("cato-argo") && selectedIds.Contains("ep"))
         {
@@ -61,6 +56,7 @@ public class SharedFileMerges
         {
             // After the merge above, which can add chassis to the affinities.
             new PrefabNameFix(staging.Mods, staging.BundleFolders, AddNote).Run();
+            AddFixesMod();
         }
         FileTools.DeleteFolder(Path.Combine(staging.Root, StagingFolder.MergeInput)); // or it would be installed too
     }
@@ -102,44 +98,46 @@ public class SharedFileMerges
         AddNote($"{MissionControlSettings}: kept the Mission Pack's Sunken Hills map boundary");
     }
 
-    /// <summary>
-    /// This line is all that The Big Deal's Solaris 7 patch adds.
-    /// Its own files are not used, because they would drop settings of CAC and the Expansion Pack.
-    /// </summary>
-    private void AddSolarisFactionTag()
-    {
-        var modJson = JsonFile.Read(InMods(TimelineModJson));
-        var factionTags = modJson.RequireObject("Settings").RequireObject("FactionTags");
-        if (factionTags["Solaris7"] != null)
-        {
-            return;
-        }
-        factionTags["Solaris7"] = "planet_faction_solaris7";
-        JsonFile.Write(InMods(TimelineModJson), modJson);
-        AddNote($"{TimelineModJson}: added The Big Deal's Solaris 7 faction tag");
-    }
-
-    private void AddCombatPatrolTypes()
+    private void AddMoreMissionsTypes()
     {
         const string customUnitsModJson = "CustomUnits/mod.json";
-        string[] combatPatrolTypes =
+        string[] contractTypes =
         {
             "CombatPatrol", "CombatPatrolD2", "CombatPatrolD5", "CombatPatrolD8",
-            "CombatPatrolSunkenD2", "CombatPatrolSunkenD5", "CombatPatrolSunkenD8"
+            "CombatPatrolSunkenD2", "CombatPatrolSunkenD5", "CombatPatrolSunkenD8",
+            "MajorPush", "MajorPushTwo", "RapidAdvance", "PlanetaryLanding", "PlanetaryEvacuation",
+            "ComplexAssignment", "ContestedGround", "Reconnaissance", "ScoutHunt", "PreventTheLanding",
+            "PreventTheEvacuation", "TheVice", "ByTheSword"
         };
 
         var missionControl = JsonFile.Read(InMods(MissionControlSettings));
         foreach (var feature in new[] { "RandomSpawns", "AdditionalLances", "ExtendedLances", "DynamicWithdraw" })
         {
-            missionControl.RequireObject(feature).GetOrAddList("ExcludeContractTypes").AddMissing(combatPatrolTypes);
+            missionControl.RequireObject(feature).GetOrAddList("ExcludeContractTypes").AddMissing(contractTypes);
         }
         JsonFile.Write(InMods(MissionControlSettings), missionControl);
 
+        // These contracts use the drop zone on the map, so manual deployment is off for them.
         var customUnits = JsonFile.Read(InMods(customUnitsModJson));
-        customUnits.RequireObject("Settings").GetOrAddList("ManualDeployForbidContractTypes").AddMissing(combatPatrolTypes);
+        customUnits.RequireObject("Settings").GetOrAddList("ManualDeployForbidContractTypes")
+            .AddMissing(contractTypes.Concat(new[] { "Scramble_DefendBase" }).ToArray());
         JsonFile.Write(InMods(customUnitsModJson), customUnits);
 
-        AddNote("MissionControl and CustomUnits settings: added More Missions' Combat Patrol types, as its README asks");
+        AddNote("MissionControl and CustomUnits settings: added More Missions' contract types, as its README asks");
+    }
+
+    /// <summary>BEXTI's own small mod, whose source is in the fixes folder.</summary>
+    private void AddFixesMod()
+    {
+        var folder = InMods("BEXTI_Fixes");
+        Directory.CreateDirectory(folder);
+        foreach (var name in new[] { "mod.json", "BEXTI_Fixes.dll" })
+        {
+            using var from = typeof(SharedFileMerges).Assembly.GetManifestResourceStream($"BEXTI_Fixes/{name}");
+            using var to = File.Create(Path.Combine(folder, name));
+            from.CopyTo(to);
+        }
+        AddNote("BEXTI_Fixes: added, so that skirmish matches load with the Expansion Pack");
     }
 
     private void AddLorePackMarkers()

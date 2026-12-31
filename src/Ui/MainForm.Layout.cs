@@ -115,7 +115,7 @@ public partial class MainForm
         var row = new FlowLayoutPanel { AutoSize = true };
         row.Controls.Add(new Label
         {
-            Text = "BEXT and the Community Asset Bundles are always installed. Add what you want:",
+            Text = "BEXT and the Community Asset Bundles are always installed. Optional extras:",
             AutoSize = true,
             Margin = new Padding(0, 10, 8, 0)
         });
